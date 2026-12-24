@@ -32,7 +32,12 @@ jobs:
         with:
           name: Solo-pruebas-${{ github.run_number }}
           path: app/build/outputs/apk/debug
-      - name: Comprobar reproducción en Android 14
+      - uses: actions/checkout@v7
+        with:
+          ref: distribucion
+          path: signed
+          persist-credentials: false
+      - name: Comprobar actualización y reproducción en Android 14
         timeout-minutes: 12
         run: |
           # Android 14 enforces a minimum disk size regardless of the AVD configuration.

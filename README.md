@@ -1,6 +1,6 @@
 # Brisa para Android
 
-Aplicación personal para revisar fotos y vídeos locales en Android 11 o posterior. Interfaz en español con Kotlin y Jetpack Compose. Sin cuentas, permiso de Internet ni servicios de análisis. El proyecto no contiene archivos de la galería.
+Aplicación personal para revisar fotos y vídeos locales en Android 11 o posterior. Interfaz en español con Kotlin y Jetpack Compose. La galería funciona sin conexión y sin analítica. La conexión a Internet se usa para consultar y descargar versiones desde GitHub. El proyecto no contiene archivos de la galería.
 
 ## Primera sesión
 
@@ -24,13 +24,21 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`. Las pruebas uni
 
 ## Actualizaciones
 
+Instala **0.1.3** una vez desde [Releases](https://github.com/JuanMber/Brisa/releases/latest). Pulsa el enlace del APK en la descripción. Con Brisa Personal 0.1.2 instalada elige **Actualizar** sin desinstalar. Para las siguientes versiones, abre **Ajustes → Actualizaciones**. También se puede acceder sin permisos de galería.
+
+- **Desde Brisa**. Pulsa **Configurar GitHub → Crear token en GitHub**. Selecciona tu cuenta y solo el repositorio JuanMber/Brisa en **Only select repositories**. Añade el permiso **Contents → Read-only** y una fecha de caducidad. Pega el token de tipo fine-grained únicamente en Brisa Personal y pulsa **Conectar y buscar**. No lo compartas por chat ni lo guardes en el repositorio. La app lo cifra con Android Keystore y solo lo envía a api.github.com. Para retirarlo, desconecta GitHub en Brisa y revoca el token en GitHub.
+- **Sin token**. Pulsa **Abrir última versión**, usa tu sesión del navegador y descarga el APK. Vuelve a Brisa y pulsa **Seleccionar APK descargado**.
+
+Con GitHub conectado, al abrir Inicio se consulta la última versión estable como máximo una vez cada 24 horas. También puedes buscarla manualmente. El aviso aparece en Inicio, sin notificaciones en segundo plano. Pulsa **Descargar** y después **Instalar**. Android puede pedir que permitas instalar desde Brisa y siempre muestra su propio diálogo de instalación. Se comprueba el identificador de la app, la firma y que el código de versión sea superior. No se envían imágenes, nombres de archivo ni decisiones de la galería.
+
+
 Descarga el archivo `Brisa-Personal-*.apk` de **Releases**. La versión 0.1.2 usa `es.brisa.personal` y se instala junto a la antigua Brisa de prueba (`es.brisa`). Las dos aplicaciones ven los mismos archivos del móvil si les das permiso, pero cada una guarda sus propias decisiones. La selección, el historial y las protecciones locales antiguas no se transfieren. Comprueba tus protecciones antes de enviar archivos a la papelera. No desinstales la antigua si necesitas sus datos.
 
 Para actualizar Brisa Personal se mantiene el identificador, se aumenta versionCode y se firma con la misma clave. El APK de Actions se reserva para pruebas en el emulador. GitHub compila la versión de distribución sin firmar. La firma y publicación se realizan por separado.
 
 ### Preparar una versión
 
-Con JDK 17 y ANDROID_HOME apuntando al SDK, ejecuta `./gradlew testReleaseUnitTest assembleRelease` y luego `scripts/sign-personal.sh`. El script valida el certificado y el identificador antes de escribir el APK en `app/build/outputs/apk/release/`. Publica solo el APK firmado en Releases.
+Con JDK 17 y ANDROID_HOME apuntando al SDK, ejecuta `./gradlew testReleaseUnitTest assembleRelease` y luego `scripts/sign-personal.sh`. El script valida el certificado y el identificador antes de escribir el APK en `app/build/outputs/apk/release/`. Con el código ya en main, ejecuta `scripts/publish-personal.sh 0.1.3` sustituyendo el número por la versión nueva. El script valida el APK, lo guarda en la rama distribucion y comprueba su identidad antes de publicar la versión estable. Usa etiquetas vX.Y.Z e incrementa tanto versionName como versionCode. Un push de código por sí solo no anuncia una actualización.
 
 El directorio privado BRISA_SIGNING_DIR (por defecto `../brisa-signing`) contiene `brisa.p12` y el fichero `password`. Mantén una copia segura fuera del repositorio y separa la contraseña de la clave. Perder la clave impide actualizar las instalaciones existentes. No generes una nueva para una actualización.
 

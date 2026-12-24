@@ -79,6 +79,7 @@ fun Welcome(error: Boolean, request: () -> Unit, settings: () -> Unit) = Center 
     Text("Nada se mueve a la papelera hasta que confirmes el lote en Android.", color = mute)
     Action(if (error) "Reintentar" else "Dar acceso", request)
     TextButton(settings) { Text("Abrir permisos en Ajustes") }
+    UpdatesButton()
 }
 
 @Composable
@@ -164,6 +165,7 @@ fun Home(
             Text("Brisa", Modifier.weight(1f), fontWeight = Bold, fontSize = 27.sp)
             IconButton(settings) { Icon(Icons.Default.Settings, "Ajustes") }
         }
+        UpdateNotice()
         LazyColumn(
             Modifier.weight(1f),
             verticalArrangement = vertical,
@@ -576,6 +578,7 @@ fun Options(
                         FilterChip(days == n, { age(n) }, { Text("$n días") })
                     }
                 }
+                UpdatesButton()
                 TextButton(settings) { Text("Permisos de la galería") }
                 TextButton({ confirm = true }) {
                     Text("Restablecer historial y protecciones de Brisa")

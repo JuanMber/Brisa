@@ -1,4 +1,5 @@
 """Smoke test for a fresh Android 14 emulator with a synthetic silent MP4."""
+from pathlib import Path
 import re
 import subprocess
 import time
@@ -42,6 +43,20 @@ def tap(label):
         time.sleep(1)
     raise AssertionError(f"Missing control: {label}. Last screen: {dump[:10000]}")
 
+
+# Install a signed update over the previous release without granting gallery access.
+def version(path):
+    return tuple(map(int, path.stem.split("-")[-1].split(".")))
+
+
+previous, current = sorted(Path("signed").glob("Brisa-Personal-*.apk"), key=version)[-2:]
+adb("install", str(previous))
+adb("install", "-r", str(current))
+adb("shell", "am", "start", "-W", "-n", "es.brisa.personal/es.brisa.MainActivity")
+tap("Actualizaciones")
+tap("Configurar GitHub")
+adb("shell", "am", "force-stop", "es.brisa.personal")
+print("Signed upgrade and update settings verified", flush=True)
 
 adb("install", "-g", "app/build/outputs/apk/debug/app-debug.apk")
 adb("push", "sample.mp4", "/sdcard/Movies/Brisa.mp4")
