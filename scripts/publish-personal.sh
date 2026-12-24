@@ -28,7 +28,7 @@ fi
 test "$(gh api "repos/$repo/contents/$name?ref=distribucion" --jq .sha)" = "$blob"
 notes="**[Descargar Brisa Personal $version](https://github.com/$repo/raw/$commit/$name)**
 
-En Android abre el APK y pulsa Actualizar. No desinstales Brisa Personal. A partir de 0.1.3 puedes buscar las siguientes versiones desde Ajustes → Actualizaciones.
+En Android abre el APK y pulsa Actualizar. No desinstales Brisa Personal. Desde 0.1.4 las actualizaciones públicas se consultan en Ajustes → Actualizaciones sin cuenta ni token.
 
 La antigua Brisa de pruebas se mantiene separada. Los ZIP de Source code solo contienen el proyecto."
 gh release create "v$version" --repo "$repo" --target "$(git rev-parse HEAD)" --title "Brisa Personal $version" --notes "$notes"

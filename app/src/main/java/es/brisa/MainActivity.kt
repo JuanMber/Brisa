@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch(Dispatchers.IO) { UpdateAccess(applicationContext).removeLegacyAccess() }
         enableEdgeToEdge()
         days = prefs.getInt("days", 30)
         protect = prefs.getBoolean("protect", true)

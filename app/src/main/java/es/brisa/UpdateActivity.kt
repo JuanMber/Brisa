@@ -7,22 +7,18 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
@@ -77,7 +73,6 @@ class UpdateActivity : ComponentActivity() {
     private val current by lazy { installedVersion() }
     private val access by lazy { UpdateAccess(applicationContext) }
     private val apk by lazy { File(cacheDir, "updates/brisa.apk") }
-    private var configured by mutableStateOf(false)
     private var busy by mutableStateOf(false)
     private var status by mutableStateOf("")
     private var latest by mutableStateOf<String?>(null)
@@ -109,8 +104,6 @@ class UpdateActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        configured = access.configured
         setContent { BrisaTheme { Screen() } }
         if (apk.isFile)
             task("Comprobando descarga…") {
@@ -125,7 +118,7 @@ class UpdateActivity : ComponentActivity() {
                     }
                 status = if (ready != null) "Archivo verificado." else ""
             }
-        else if (configured) checkRelease()
+        else checkRelease()
     }
 
     private fun task(label: String, action: suspend () -> Unit) {
@@ -148,17 +141,13 @@ class UpdateActivity : ComponentActivity() {
         }
     }
 
-    private fun checkRelease(newToken: String? = null) =
+    private fun checkRelease() =
         task("Consultando GitHub…") {
             latest = null
             latest =
                 withContext(Dispatchers.IO) {
-                    val version = UpdateSource.latest(newToken ?: access.token(), current.name)
-                    if (newToken != null) access.save(newToken)
-                    access.record(version)
-                    version
+                    UpdateSource.latest(current.name).also { access.record(it) }
                 }
-            configured = access.configured
             status =
                 if (latest == null) "Ya tienes la última versión."
                 else "Disponible · Brisa Personal $latest"
@@ -166,9 +155,7 @@ class UpdateActivity : ComponentActivity() {
 
     private fun download(version: String) =
         task("Descargando…") {
-            withContext(Dispatchers.IO) {
-                UpdateSource.download(access.token(), version) { stage(it, version) }
-            }
+            withContext(Dispatchers.IO) { UpdateSource.download(version) { stage(it, version) } }
             ready = version
             status = "Descarga verificada. Android te pedirá confirmación."
         }
@@ -241,8 +228,6 @@ class UpdateActivity : ComponentActivity() {
 
     @Composable
     private fun Screen() {
-        var input by remember { mutableStateOf("") }
-        var showSetup by remember { mutableStateOf(false) }
         Column(Modifier.fillMaxSize()) {
             Header("Actualizaciones", { finish() })
             Column(wide.verticalScroll(rememberScrollState()).padding(bottom = 24.dp), vertical) {
@@ -262,8 +247,7 @@ class UpdateActivity : ComponentActivity() {
                                 { latest?.let { download(it) } },
                                 bright = true,
                             )
-                        else if (configured)
-                            Action("Buscar actualizaciones", { checkRelease() }, bright = true)
+                        else Action("Buscar actualizaciones", { checkRelease() }, bright = true)
                     }
                 }
                 if (ready != null) {
@@ -278,66 +262,13 @@ class UpdateActivity : ComponentActivity() {
                         Text("Descartar descarga")
                     }
                 } else {
-                    if (configured) {
-                        Text(
-                            "Brisa consulta GitHub una vez al día al abrir la app. Tus fotos y vídeos se quedan en el móvil.",
-                            color = mute,
-                        )
-                        TextButton(
-                            {
-                                task("Desconectando…") {
-                                    withContext(Dispatchers.IO) { access.clear() }
-                                    configured = false
-                                    latest = null
-                                    status = "Acceso eliminado del móvil."
-                                }
-                            },
-                            enabled = !busy,
-                        ) {
-                            Text("Desconectar GitHub")
-                        }
-                    } else {
-                        Heading("Descargar desde Brisa")
-                        Text(
-                            "Conecta el repositorio privado para buscar y descargar nuevas versiones sin salir de la app.",
-                            color = mute,
-                        )
-                        if (!showSetup) Action("Configurar GitHub", { showSetup = true }, !busy)
-                        else {
-                            Text(
-                                "En GitHub crea un token de acceso preciso. Elige solo JuanMber/Brisa y concede Contents → Read-only. Se guardará cifrado en este móvil. Al abrir Brisa, se buscarán novedades una vez al día."
-                            )
-                            OutlinedButton({
-                                browse("https://github.com/settings/personal-access-tokens/new")
-                            }) {
-                                Text("Crear token en GitHub")
-                            }
-                            OutlinedTextField(
-                                input,
-                                { input = it.trim() },
-                                wide,
-                                enabled = !busy,
-                                singleLine = true,
-                                label = { Text("Token de GitHub") },
-                                visualTransformation = PasswordVisualTransformation(),
-                                keyboardOptions =
-                                    KeyboardOptions(keyboardType = KeyboardType.Password),
-                            )
-                            Action(
-                                "Conectar y buscar",
-                                {
-                                    val token = input
-                                    input = ""
-                                    if (token.startsWith("github_pat_")) checkRelease(token)
-                                    else status = "Usa un token de acceso preciso de GitHub."
-                                },
-                                !busy && input.isNotBlank(),
-                            )
-                        }
-                    }
+                    Text(
+                        "Brisa busca nuevas versiones en GitHub una vez al día al abrir la app. Tus fotos y vídeos se quedan en el móvil.",
+                        color = mute,
+                    )
                     Heading("Con el navegador")
                     Text(
-                        "Abre la última versión con tu sesión de GitHub. Descarga el APK y selecciónalo aquí para verificarlo.",
+                        "Si falla la descarga, abre la última versión en GitHub. Descarga el APK y selecciónalo aquí para verificarlo.",
                         color = mute,
                     )
                     OutlinedButton({ browse(RELEASE_PAGE) }, wide, enabled = !busy) {

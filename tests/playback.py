@@ -54,7 +54,7 @@ adb("install", str(previous))
 adb("install", "-r", str(current))
 adb("shell", "am", "start", "-W", "-n", "es.brisa.personal/es.brisa.MainActivity")
 tap("Actualizaciones")
-tap("Configurar GitHub")
+tap("Buscar actualizaciones")
 adb("shell", "am", "force-stop", "es.brisa.personal")
 print("Signed upgrade and update settings verified", flush=True)
 
