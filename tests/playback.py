@@ -13,8 +13,13 @@ def adb(*args):
 
 
 def tap(label):
+    dump = b""
     for _ in range(8):
-        dump = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        status = adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+        if b"dumped" not in status:
+            time.sleep(1)
+            continue
+        dump = adb("exec-out", "cat", "/sdcard/ui.xml")
         if b"</hierarchy>" not in dump:
             time.sleep(1)
             continue
