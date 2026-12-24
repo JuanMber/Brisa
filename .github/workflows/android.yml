@@ -21,10 +21,26 @@ jobs:
           name: Brisa-debug-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+  playback:
+    needs: android
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[video-test]'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: Brisa-debug-${{ github.run_number }}
+          path: app/build/outputs/apk/debug
       - name: Comprobar reproducción en Android 14
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[video-test]'))
         timeout-minutes: 12
         run: |
+          # Android 14 enforces a minimum disk size regardless of the AVD configuration.
+          # Reclaim unused preinstalled components on this disposable GitHub runner.
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            sudo apt-get clean
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk
+          fi
+          df -h "$HOME"
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg python3-pil acl
           sudo setfacl -m "u:$USER:rw" /dev/kvm
@@ -33,10 +49,8 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n brisa -k "system-images;android-34;google_apis;x86_64" -d pixel_4
-          sed -i "/^disk.dataPartition.size/d" "$ANDROID_AVD_HOME/brisa.avd/config.ini"
-          echo "disk.dataPartition.size=2048M" >> "$ANDROID_AVD_HOME/brisa.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx brisa
-          "$ANDROID_HOME/emulator/emulator" -avd brisa -partition-size 2048 -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim > /tmp/avd.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd brisa -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim > /tmp/avd.log 2>&1 &
           export AVD_PID=$!
           trap 'adb emu kill || true' EXIT
           ffmpeg -loglevel error -f lavfi -i color=red:s=480x480:r=12:d=40 -vf "drawbox=color=blue:t=fill:enable='lt(mod(t,4),2)'" -c:v libx264 -pix_fmt yuv420p sample.mp4
