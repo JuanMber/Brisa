@@ -21,3 +21,19 @@ jobs:
           name: Brisa-debug-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Comprobar reproducción en Android 14
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[video-test]'))
+        timeout-minutes: 12
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-pil acl
+          sudo setfacl -m "u:$USER:rw" /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager "system-images;android-34;google_apis;x86_64" "emulator"
+          echo no | avdmanager create avd -n brisa -k "system-images;android-34;google_apis;x86_64" -d pixel_4
+          "$ANDROID_HOME/emulator/emulator" -avd brisa -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim > /tmp/avd.log 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          ffmpeg -loglevel error -f lavfi -i color=red:s=480x480:r=12:d=40 -vf "drawbox=color=blue:t=fill:enable='lt(mod(t,4),2)'" -c:v libx264 -pix_fmt yuv420p sample.mp4
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 /tmp/avd.log; exit 1; }
+          adb shell input keyevent 82
+          /usr/bin/python3 tests/playback.py || { adb logcat -d -t 100; exit 1; }

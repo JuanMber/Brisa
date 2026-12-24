@@ -2,8 +2,6 @@ package es.brisa
 
 import android.net.Uri
 import android.util.Size
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -25,7 +23,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.viewinterop.AndroidView
 import java.text.SimpleDateFormat
 import java.util.Date
 import kotlinx.coroutines.*
@@ -375,6 +372,12 @@ fun Review(
     decide: (Media, Choice) -> Unit,
     total: () -> String,
 ) {
+    val current = data.getOrNull(position)
+    var preview by remember(current?.key) { mutableStateOf(false) }
+    if (preview && current?.video == true) {
+        VideoPreview(current) { preview = false }
+        return
+    }
     Column(Modifier.fillMaxSize(), vertical) {
         Header(label, back) { TextButton(undo, enabled = position > 0) { Text("Deshacer") } }
         LinearProgressIndicator(
@@ -394,7 +397,6 @@ fun Review(
         } else
             key(item.key) {
                 var drag by remember { mutableStateOf(Offset.Zero) }
-                var playing by remember { mutableStateOf(false) }
                 val threshold =
                     with(androidx.compose.ui.platform.LocalDensity.current) { 76.dp.toPx() }
                 val direction = gesture(drag.x, drag.y, threshold)
@@ -422,29 +424,12 @@ fun Review(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (playing) {
-                        AndroidView(
-                            factory = { ctx ->
-                                VideoView(ctx).apply {
-                                    setVideoURI(Uri.parse(item.uri))
-                                    setMediaController(MediaController(ctx))
-                                    setOnCompletionListener { playing = false }
-                                    setOnErrorListener { _, _, _ ->
-                                        playing = false
-                                        true
-                                    }
-                                    start()
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                            onRelease = { it.stopPlayback() },
-                        )
-                    } else {
-                        Thumb(item, true)
-                        if (item.video)
-                            FilledIconButton({ playing = true }) {
-                                Icon(Icons.Default.PlayArrow, "Reproducir")
-                            }
+                    Thumb(item, true)
+                    if (item.video) {
+                        Button(onClick = { preview = true }) {
+                            Icon(Icons.Default.PlayArrow, null)
+                            Text("Reproducir")
+                        }
                     }
                     if (direction != null)
                         Text(

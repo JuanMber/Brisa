@@ -27,3 +27,9 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`. Las pruebas uni
 El flujo de GitHub Actions compila y ejecuta las pruebas en cada push y pull request. En **Actions → Brisa Android** se puede descargar el artefacto de cada ejecución correcta. No instala automáticamente en el móvil. Los APK de depuración de máquinas distintas pueden llevar firmas diferentes. Para instalar actualizaciones conservando decisiones se necesita la misma clave de firma. No subas claves al repositorio. Desinstalar borra las preferencias de Brisa.
 
 Quedan para siguientes versiones el análisis de duplicadas y nitidez, las estadísticas históricas y una firma de distribución estable.
+
+## Vídeos en la versión 0.1.1
+
+Pulsa **Reproducir** durante la revisión. Toca el vídeo para mostrar los controles de Media3 y arrastra la barra para avanzar. **Volver a la revisión** o Atrás devuelve la misma ficha sin marcarla. Si el vídeo falla, puedes reintentar o dar a otro reproductor acceso de lectura a ese archivo.
+
+Para probar la reproducción en GitHub Actions, ejecuta el flujo manualmente o incluye `[video-test]` en el mensaje del commit. La prueba usa un emulador Android 14 vacío y un vídeo sintético sin sonido. Comprueba que se muestran fotogramas de dos colores distintos y que es posible volver a la ficha, conservar y deshacer.
