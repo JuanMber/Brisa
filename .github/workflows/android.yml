@@ -45,15 +45,22 @@ jobs:
           sudo apt-get install -y -qq ffmpeg python3-pil acl
           sudo setfacl -m "u:$USER:rw" /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-          sdkmanager "system-images;android-34;google_apis;x86_64" "emulator"
+          sdkmanager "system-images;android-34;default;x86_64" "emulator"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd -n brisa -k "system-images;android-34;google_apis;x86_64" -d pixel_4
+          echo no | avdmanager create avd -n brisa -k "system-images;android-34;default;x86_64" -d pixel_4
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx brisa
           "$ANDROID_HOME/emulator/emulator" -avd brisa -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim > /tmp/avd.log 2>&1 &
           export AVD_PID=$!
           trap 'adb emu kill || true' EXIT
           ffmpeg -loglevel error -f lavfi -i color=red:s=480x480:r=12:d=40 -vf "drawbox=color=blue:t=fill:enable='lt(mod(t,4),2)'" -c:v libx264 -pix_fmt yuv420p sample.mp4
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do kill -0 "$AVD_PID" || exit 1; sleep 3; done' || { tail -60 /tmp/avd.log; exit 1; }
+          adb shell wm size 720x1280
+          adb shell wm density 280
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell svc power stayon true
+          sleep 15
           adb shell input keyevent 82
           /usr/bin/python3 tests/playback.py || { adb logcat -d -t 100; exit 1; }

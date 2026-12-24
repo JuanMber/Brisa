@@ -24,6 +24,15 @@ def tap(label):
             time.sleep(1)
             continue
         tree = ET.fromstring(dump.split(b"</hierarchy>")[0] + b"</hierarchy>")
+        # A cold, software-rendered emulator may show an unrelated launcher ANR.
+        # Never dismiss an error in the app being tested.
+        if any("Launcher isn't responding" in n.get("text", "") or
+               "System UI isn't responding" in n.get("text", "") for n in tree.iter("node")):
+            wait = next(n for n in tree.iter("node") if n.get("resource-id") == "android:id/aerr_wait")
+            x, y, right, bottom = map(int, re.findall(r"\d+", wait.get("bounds")))
+            adb("shell", "input", "tap", str((x + right) // 2), str((y + bottom) // 2))
+            time.sleep(2)
+            continue
         for node in tree.iter("node"):
             if label in node.get("text", ""):
                 x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
@@ -31,7 +40,7 @@ def tap(label):
                 print("Tapped", label, flush=True)
                 return
         time.sleep(1)
-    raise AssertionError(f"Missing control: {label}. Last screen: {dump[:4000]}")
+    raise AssertionError(f"Missing control: {label}. Last screen: {dump[:10000]}")
 
 
 adb("install", "-g", "app/build/outputs/apk/debug/app-debug.apk")
