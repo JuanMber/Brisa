@@ -4,7 +4,7 @@ Aplicación personal para revisar fotos y vídeos locales en Android 11 o poster
 
 ## Primera sesión
 
-1. Instala el APK de prueba y da permiso para ver fotos y vídeos. Si eliges acceso parcial en Android 14 o posterior, los totales solo incluyen los archivos visibles.
+1. Instala **Brisa Personal** desde [Releases](https://github.com/JuanMber/Brisa/releases/latest) y da permiso para ver fotos y vídeos. Si eliges acceso parcial en Android 14 o posterior, los totales solo incluyen los archivos visibles.
 2. Pulsa **Sesión rápida** para revisar hasta 200 archivos recientes. También puedes abrir una carpeta, un mes, las capturas antiguas, los vídeos de 100 MB o más, los chats y descargas, o usar el orden por tamaño o al azar.
 3. Desliza a la derecha para conservar, arriba para proteger en Brisa o a la izquierda para marcar. Puedes usar los botones. **Deshacer** retrocede dentro de la sesión. Al salir, las decisiones quedan guardadas en las preferencias privadas de la app.
 4. Abre **Selección**. Toca una fila para quitarla o desmarca todo. Solo al pulsar **A la papelera** se solicita la confirmación de Android, en lotes de hasta 200 elementos. Los archivos que hayan cambiado deben revisarse otra vez.
@@ -24,9 +24,15 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`. Las pruebas uni
 
 ## Actualizaciones
 
-El flujo de GitHub Actions compila y ejecuta las pruebas en cada push y pull request. En **Actions → Brisa Android** se puede descargar el artefacto de cada ejecución correcta. No instala automáticamente en el móvil. Los APK de depuración de máquinas distintas pueden llevar firmas diferentes. Para instalar actualizaciones conservando decisiones se necesita la misma clave de firma. No subas claves al repositorio. Desinstalar borra las preferencias de Brisa.
+Descarga el archivo `Brisa-Personal-*.apk` de **Releases**. La versión 0.1.2 usa `es.brisa.personal` y se instala junto a la antigua Brisa de prueba (`es.brisa`). Las dos aplicaciones ven los mismos archivos del móvil si les das permiso, pero cada una guarda sus propias decisiones. La selección, el historial y las protecciones locales antiguas no se transfieren. Comprueba tus protecciones antes de enviar archivos a la papelera. No desinstales la antigua si necesitas sus datos.
 
-Quedan para siguientes versiones el análisis de duplicadas y nitidez, las estadísticas históricas y una firma de distribución estable.
+Para actualizar Brisa Personal se mantiene el identificador, se aumenta versionCode y se firma con la misma clave. El APK de Actions se reserva para pruebas en el emulador. GitHub compila la versión de distribución sin firmar. La firma y publicación se realizan por separado.
+
+### Preparar una versión
+
+Con JDK 17 y ANDROID_HOME apuntando al SDK, ejecuta `./gradlew testReleaseUnitTest assembleRelease` y luego `scripts/sign-personal.sh`. El script valida el certificado y el identificador antes de escribir el APK en `app/build/outputs/apk/release/`. Publica solo el APK firmado en Releases.
+
+El directorio privado BRISA_SIGNING_DIR (por defecto `../brisa-signing`) contiene `brisa.p12` y el fichero `password`. Mantén una copia segura fuera del repositorio y separa la contraseña de la clave. Perder la clave impide actualizar las instalaciones existentes. No generes una nueva para una actualización.
 
 ## Vídeos en la versión 0.1.1
 

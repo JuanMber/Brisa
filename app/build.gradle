@@ -10,8 +10,15 @@ android {
         applicationId 'es.brisa'
         minSdk 30
         targetSdk 35
-        versionCode 2
-        versionName '0.1.1'
+        versionCode 3
+        versionName '0.1.2'
+    }
+    buildTypes {
+        release {
+            applicationIdSuffix '.personal'
+            manifestPlaceholders = [appLabel: 'Brisa Personal']
+        }
+        debug { manifestPlaceholders = [appLabel: 'Brisa Pruebas'] }
     }
     buildFeatures { compose true }
     compileOptions {
