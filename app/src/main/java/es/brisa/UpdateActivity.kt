@@ -16,33 +16,70 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import java.io.File
 import java.io.InputStream
 import kotlinx.coroutines.*
 
+private const val INSTALL_VERSION = "es.brisa.INSTALL_VERSION"
+
 @Composable
-fun UpdateNotice() {
+fun UpdateNotice(visible: Boolean) {
     val context = LocalContext.current
     if (context.packageName != "es.brisa.personal") return
-    val version by
-        produceState<String?>(null) {
-            value =
-                withContext(Dispatchers.IO) {
-                    UpdateAccess(context).dailyCheck(context.installedVersion().name)
-                }
+    val owner = LocalLifecycleOwner.current
+    var offered by remember { mutableStateOf<String?>(null) }
+    var postponed by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(owner) {
+        val access = UpdateAccess(context)
+        val installed = context.installedVersion().name
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            offered = access.cached(installed)
+            while (isActive) {
+                offered = withContext(Dispatchers.IO) { access.refresh(installed) }
+                delay(CHECK_INTERVAL_MS)
+            }
         }
-    version?.let { name ->
-        Action(
-            "Actualizar Brisa a $name",
-            { context.startActivity(Intent(context, UpdateActivity::class.java)) },
-            bright = true,
-        )
+    }
+    val version = offered ?: return
+    if (!visible || postponed == version) return
+    Card(
+        wide.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        shape = round,
+        colors = CardDefaults.cardColors(containerColor = pine, contentColor = mist),
+    ) {
+        Column(Modifier.padding(16.dp), vertical) {
+            Text("Hay una nueva versión de Brisa · $version", fontWeight = Bold)
+            Row(wide, horizontal, androidx.compose.ui.Alignment.CenterVertically) {
+                Button(
+                    onClick = {
+                        context.startActivity(
+                            Intent(context, UpdateActivity::class.java)
+                                .putExtra(INSTALL_VERSION, version)
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors =
+                        ButtonDefaults.buttonColors(containerColor = lime, contentColor = pine),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                ) {
+                    Text("Instalar actualización", fontWeight = Bold)
+                }
+                TextButton({ postponed = version }) { Text("Más tarde", color = mist) }
+            }
+        }
     }
 }
 
@@ -105,7 +142,11 @@ class UpdateActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { BrisaTheme { Screen() } }
-        if (apk.isFile)
+        val selected = intent.getStringExtra(INSTALL_VERSION)
+        if (savedInstanceState == null && selected != null) {
+            latest = selected
+            download(selected)
+        } else if (apk.isFile)
             task("Comprobando descarga…") {
                 ready =
                     withContext(Dispatchers.IO) {
@@ -154,10 +195,16 @@ class UpdateActivity : ComponentActivity() {
         }
 
     private fun download(version: String) =
-        task("Descargando…") {
-            withContext(Dispatchers.IO) { UpdateSource.download(version) { stage(it, version) } }
+        task("Preparando Brisa $version…") {
+            withContext(Dispatchers.IO) {
+                val cached = apk.isFile && runCatching { verify(apk, version) }.isSuccess
+                if (!cached) UpdateSource.download(version) { stage(it, version) }
+            }
             ready = version
-            status = "Descarga verificada. Android te pedirá confirmación."
+            status = "Descarga verificada. Pulsa Instalar para continuar."
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                openInstaller(version)
+            }
         }
 
     private fun verify(file: File, expected: String?): String {
@@ -198,25 +245,29 @@ class UpdateActivity : ComponentActivity() {
     private fun install(): Unit =
         task("Verificando la firma…") {
             val version = withContext(Dispatchers.IO) { verify(apk, ready) }
-            if (!packageManager.canRequestPackageInstalls()) {
-                status = "Permite instalar desde Brisa y vuelve aquí."
-                permission.launch(
-                    Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:$packageName"),
-                    )
-                )
-            } else {
-                val uri = FileProvider.getUriForFile(this, "$packageName.updates", apk)
-                startActivity(
-                    Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                )
-                status =
-                    "Confirma la actualización a $version en Android. Si la cancelas, puedes reintentarlo."
-            }
+            openInstaller(version)
         }
+
+    private fun openInstaller(version: String) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            status = "Permite instalar desde Brisa y vuelve aquí."
+            permission.launch(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName"),
+                )
+            )
+        } else {
+            val uri = FileProvider.getUriForFile(this, "$packageName.updates", apk)
+            startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
+            status =
+                "Confirma la actualización a $version en Android. Si la cancelas, puedes reintentarlo."
+        }
+    }
 
     private fun browse(url: String) {
         try {
@@ -243,7 +294,7 @@ class UpdateActivity : ComponentActivity() {
                         else if (ready != null) Action("Instalar $ready", ::install, bright = true)
                         else if (latest != null)
                             Action(
-                                "Descargar $latest",
+                                "Instalar actualización",
                                 { latest?.let { download(it) } },
                                 bright = true,
                             )
@@ -263,7 +314,7 @@ class UpdateActivity : ComponentActivity() {
                     }
                 } else {
                     Text(
-                        "Brisa busca nuevas versiones en GitHub una vez al día al abrir la app. Tus fotos y vídeos se quedan en el móvil.",
+                        "Brisa busca actualizaciones al abrir la app y cada cinco minutos mientras la usas. Tus fotos y vídeos se quedan en el móvil.",
                         color = mute,
                     )
                     Heading("Con el navegador")

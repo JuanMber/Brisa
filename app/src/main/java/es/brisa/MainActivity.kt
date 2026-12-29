@@ -14,6 +14,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.lifecycleScope
@@ -71,7 +73,15 @@ class MainActivity : ComponentActivity() {
         protect = prefs.getBoolean("protect", true)
         excluded = prefs.getStringSet("excluded", emptySet()).orEmpty().toSet()
         decisions.all.forEach { (key, value) -> choices[key] = Choice.valueOf(value.toString()) }
-        setContent { BrisaTheme { App() } }
+        setContent {
+            BrisaTheme {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) { App() }
+                    // Delay the banner during gestures, playback and trash confirmation.
+                    UpdateNotice(visible = !loading && (page == Page.HOME || page == Page.SETTINGS))
+                }
+            }
+        }
     }
 
     override fun onResume() {

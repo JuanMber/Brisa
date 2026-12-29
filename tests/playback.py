@@ -58,7 +58,29 @@ tap("Buscar actualizaciones")
 adb("shell", "am", "force-stop", "es.brisa.personal")
 print("Signed upgrade and update settings verified", flush=True)
 
-adb("install", "-g", "app/build/outputs/apk/debug/app-debug.apk")
+# The older test client reads a same-signer debug APK instead of using the network.
+debug = Path("app/build/outputs/apk/debug")
+adb("install", str(debug / "probe.apk"))
+adb("shell", "am", "start", "-W", "-n", "es.brisa/.MainActivity")
+tap("Más tarde")
+time.sleep(1)
+adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+assert b"Instalar actualiz" not in adb("exec-out", "cat", "/sdcard/ui.xml")
+adb("shell", "am", "force-stop", "es.brisa")
+adb("shell", "am", "start", "-W", "-n", "es.brisa/.MainActivity")
+tap("Instalar actualización")
+for _ in range(35):
+    focus = adb("shell", "dumpsys", "activity", "activities")
+    if any((b"com.android.settings/" in line or b"packageinstaller/" in line)
+           and b"esumedActivity" in line for line in focus.splitlines()):
+        break
+    time.sleep(1)
+else:
+    raise AssertionError("Android did not receive the verified update")
+print("Postpone, relaunch and handoff to Android verified", flush=True)
+adb("shell", "input", "keyevent", "KEYCODE_BACK")
+adb("shell", "am", "force-stop", "es.brisa")
+adb("install", "-r", "-g", str(debug / "app-debug.apk"))
 adb("push", "sample.mp4", "/sdcard/Movies/Brisa.mp4")
 adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
     "-d", "file:///sdcard/Movies/Brisa.mp4")

@@ -53,3 +53,8 @@ fun copyApk(input: InputStream, output: OutputStream, progress: (Long) -> Unit) 
     }
     if (total == 0L) throw UpdateProblem("El archivo está vacío.")
 }
+
+// Limit rapid resume events while allowing a fresh check when returning to the app.
+const val CHECK_INTERVAL_MS = 5 * 60_000L
+
+fun shouldCheck(elapsedMs: Long): Boolean = elapsedMs !in 0L until 60_000L

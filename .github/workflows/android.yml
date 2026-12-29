@@ -16,11 +16,14 @@ jobs:
       - name: Verificar la firma del APK
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+      - name: Preparar cliente de prueba con actualización simulada
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[video-test]'))
+        run: bash tests/build-update-probe.sh
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[video-test]'))
         with:
           name: Solo-pruebas-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   playback:
     needs: android

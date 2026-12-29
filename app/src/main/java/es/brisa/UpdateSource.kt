@@ -34,17 +34,19 @@ class UpdateAccess(context: Context) {
             .apply()
     }
 
-    fun dailyCheck(installed: String): String? {
+    fun cached(installed: String): String? =
+        prefs.getString("available", null)?.let { newerRelease(it, installed) }
+
+    fun refresh(installed: String): String? {
         val elapsed = System.currentTimeMillis() - prefs.getLong("last", 0)
-        if (elapsed !in 0L until 86400000L) {
-            prefs.edit().putLong("last", System.currentTimeMillis()).apply()
+        if (shouldCheck(elapsed)) {
             try {
                 record(UpdateSource.latest(installed))
             } catch (_: Exception) {
-                // A failed background check must not interrupt a review session.
+                // Keep the last known update and retry on the next foreground check.
             }
         }
-        return prefs.getString("available", null)?.let { newerRelease(it, installed) }
+        return cached(installed)
     }
 }
 

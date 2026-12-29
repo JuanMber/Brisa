@@ -5,6 +5,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UpdatePolicyTest {
+    @Test
+    fun foregroundChecks() {
+        assertFalse(shouldCheck(0))
+        assertFalse(shouldCheck(59_999))
+        assertTrue(shouldCheck(60_000))
+        assertTrue(shouldCheck(-1))
+        assertTrue(shouldCheck(CHECK_INTERVAL_MS))
+        assertEquals(300_000L, CHECK_INTERVAL_MS)
+    }
+
     private val current = InstalledApk("es.brisa.personal", 3, "0.1.2", setOf("cert"))
     private val next = current.copy(code = 4, name = "0.1.3")
 

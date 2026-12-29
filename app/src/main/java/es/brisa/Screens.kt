@@ -165,7 +165,6 @@ fun Home(
             Text("Brisa", Modifier.weight(1f), fontWeight = Bold, fontSize = 27.sp)
             IconButton(settings) { Icon(Icons.Default.Settings, "Ajustes") }
         }
-        UpdateNotice()
         LazyColumn(
             Modifier.weight(1f),
             verticalArrangement = vertical,
